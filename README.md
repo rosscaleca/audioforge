@@ -32,7 +32,7 @@ xattr -cr ~/Downloads/AudioForge.app
 
 - **Multi-format input** — MP3, M4A, AAC, FLAC, WAV, OGG, Opus, WMA, AIFF
 - **Multiple output formats** — M4B (audiobook with chapters), M4A, MP3
-- **Chapter markers** — Automatically generated from input filenames (M4B output)
+- **Chapter markers** — Kept from input files that have them, otherwise generated from filenames (M4B output)
 - **Metadata editing** — Title, author, narrator, year, genre, description
 - **Cover art** — Embed JPG/PNG artwork with thumbnail preview
 - **Quality presets** — Low (64 kbps) through Very High (256 kbps)
@@ -131,13 +131,13 @@ MP3, M4A, AAC, FLAC, WAV, OGG, Opus, WMA, AIFF, and AIF files are all supported.
 For audiobooks, use **M4B** — it's the standard audiobook format and supports chapter markers. Use **MP3** if you need maximum compatibility with older devices. Use **M4A** for general audio merging without chapter markers.
 
 **Q: How are chapters created?**
-Each input file becomes one chapter. The chapter title is the filename (without the extension). Reorder files in the list to control chapter order. Chapters are only embedded in M4B output.
+If an input file already has chapters, they are kept. Otherwise the file becomes one chapter, titled with the filename (without the extension). Reorder files in the list to control chapter order. Chapters are only embedded in M4B output.
 
 **Q: What quality should I use?**
 For spoken word (audiobooks, podcasts), **Standard (128 kbps)** or **Medium (96 kbps)** is plenty. For music, use **High (192 kbps)** or **Very High (256 kbps)**.
 
 **Q: Can I embed cover art?**
-Yes. Expand the Metadata section and click Browse next to Cover Art to select a JPG or PNG image. Cover art is supported for M4B and M4A output formats.
+Yes. Expand the Metadata section and click Browse next to Cover Art to select a JPG or PNG image. If you don't select one, AudioForge uses the first JPG or PNG cover it finds embedded in your input files. Cover art is supported for M4B and M4A output formats.
 
 **Q: Why is FFmpeg required?**
 AudioForge uses FFmpeg under the hood for audio decoding, encoding, and container muxing. It's the industry-standard tool for audio/video processing.

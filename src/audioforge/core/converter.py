@@ -12,6 +12,7 @@ from audioforge.core.formats import OUTPUT_FORMATS, get_codec, get_quality
 from audioforge.core.metadata import (
     create_chapters_file,
     create_concat_file,
+    extract_embedded_cover,
     get_durations,
 )
 from audioforge.core.validator import validate_input_files
@@ -38,7 +39,8 @@ def convert(
         output_format: Output format key (e.g., 'm4b', 'mp3').
         quality_preset: Quality preset name (e.g., 'Standard (128 kbps)').
         metadata: Optional dict of metadata tags (title, author, etc.).
-        cover_art: Optional path to a cover art image (JPG/PNG).
+        cover_art: Optional path to a cover art image (JPG/PNG). If omitted, a cover
+            embedded in the input files is used for M4B/M4A output.
         on_progress: Callback for progress updates (0-100).
         on_status: Callback for status text updates.
         cancel_event: Optional threading.Event; set it to cancel the conversion.
@@ -68,6 +70,7 @@ def convert(
 
     concat_file = None
     chapters_file = None
+    embedded_cover = None
 
     try:
         # Probe durations concurrently
@@ -105,12 +108,12 @@ def convert(
             chapters_input_idx = input_idx
             input_idx += 1
 
-        has_cover = (
-            cover_art is not None
-            and cover_art.exists()
-            and output_format in ("m4b", "m4a")
-        )
-        if has_cover:
+        if output_format not in ("m4b", "m4a"):
+            cover_art = None
+        elif cover_art is None or not cover_art.exists():
+            cover_art = embedded_cover = extract_embedded_cover(files)
+
+        if cover_art is not None:
             cmd.extend(["-i", str(cover_art)])
             cover_input_idx = input_idx
             input_idx += 1
@@ -126,6 +129,9 @@ def convert(
                 "-c:v", "copy",
                 "-disposition:v", "attached_pic",
             ])
+        else:
+            # Otherwise FFmpeg encodes a cover embedded in the inputs as a video track
+            cmd.append("-vn")
 
         # Audio encoding
         cmd.extend([
@@ -203,7 +209,7 @@ def convert(
 
     finally:
         # Clean up temp files
-        for tmp in (concat_file, chapters_file):
+        for tmp in (concat_file, chapters_file, embedded_cover):
             if tmp is not None:
                 try:
                     os.unlink(tmp)
