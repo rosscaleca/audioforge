@@ -10,12 +10,15 @@ import customtkinter as ctk
 from PIL import Image, ImageTk
 
 from audioforge.platform.compat import get_dpi_scaling
+from audioforge.ui.dispatcher import UiDispatcher
 from audioforge.ui.file_panel import FilePanel
 from audioforge.ui.metadata_panel import MetadataPanel
 from audioforge.ui.progress_panel import ProgressPanel
 from audioforge.ui.settings_panel import SettingsPanel
 
 logger = logging.getLogger(__name__)
+
+_REDRAW_DELAY_MS = 100
 
 
 def _create_root() -> ctk.CTk:
@@ -57,6 +60,7 @@ class AudioForgeApp:
 
         self._converting = False
         self._cancel_event: threading.Event | None = None
+        self._dispatcher = UiDispatcher(self.root)
         self._create_layout()
 
     def _find_icon_path(self) -> Path | None:
@@ -134,7 +138,7 @@ class AudioForgeApp:
         self.metadata_panel = MetadataPanel(container)
         self.metadata_panel.pack(fill="x", padx=10, pady=5)
 
-        self.progress_panel = ProgressPanel(container)
+        self.progress_panel = ProgressPanel(container, self._dispatcher)
         self.progress_panel.pack(fill="x", padx=10, pady=5)
 
         # Button frame for convert/cancel
@@ -236,6 +240,7 @@ class AudioForgeApp:
 
     def _run_conversion(self, files, output_path, output_format, quality_preset, metadata, cover_art):
         """Run the conversion pipeline in a background thread."""
+        show_result = None
         try:
             from audioforge.core.converter import convert
 
@@ -253,12 +258,9 @@ class AudioForgeApp:
 
             self.progress_panel.set_progress(100)
             self.progress_panel.set_status(f"Done: {output_path.name}")
-            self.root.after(
-                0,
-                lambda: messagebox.showinfo(
-                    "Success",
-                    f"Conversion complete!\n\n{output_path}",
-                ),
+            show_result = lambda: messagebox.showinfo(
+                "Success",
+                f"Conversion complete!\n\n{output_path}",
             )
 
         except Exception as e:
@@ -272,15 +274,18 @@ class AudioForgeApp:
                 logger.exception("Conversion failed")
                 error_msg = str(e)
                 self.progress_panel.set_status("Conversion failed")
-                self.root.after(
-                    0,
-                    lambda: messagebox.showerror("Conversion Failed", error_msg),
-                )
+                show_result = lambda: messagebox.showerror("Conversion Failed", error_msg)
 
         finally:
             self._converting = False
             self._cancel_event = None
-            self.root.after(0, self._restore_convert_btn)
+            self._dispatcher.call(self._restore_convert_btn)
+            if show_result is not None:
+                # The dialog blocks redraws until dismissed, so let the window
+                # catch up before opening it
+                self._dispatcher.call(
+                    lambda: self.root.after(_REDRAW_DELAY_MS, show_result)
+                )
 
     def _restore_convert_btn(self):
         """Swap cancel button back to convert button."""

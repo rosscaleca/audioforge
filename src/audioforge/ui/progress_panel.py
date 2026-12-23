@@ -2,12 +2,15 @@
 
 import customtkinter as ctk
 
+from audioforge.ui.dispatcher import UiDispatcher
+
 
 class ProgressPanel(ctk.CTkFrame):
     """Panel showing conversion progress, status text, and ETA."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, dispatcher: UiDispatcher, **kwargs):
         super().__init__(master, **kwargs)
+        self._dispatcher = dispatcher
         self._create_widgets()
 
     def _create_widgets(self):
@@ -39,19 +42,19 @@ class ProgressPanel(ctk.CTkFrame):
 
     def set_progress(self, percent: float):
         """Set progress bar value (0.0 to 100.0). Thread-safe."""
-        self.after(0, lambda: self._progress_bar.set(percent / 100.0))
+        self._dispatcher.call(lambda: self._progress_bar.set(percent / 100.0))
 
     def set_status(self, text: str):
         """Update the status text. Thread-safe."""
-        self.after(0, lambda: self._status_label.configure(text=text))
+        self._dispatcher.call(lambda: self._status_label.configure(text=text))
 
     def set_eta(self, text: str):
         """Update the ETA text. Thread-safe."""
-        self.after(0, lambda: self._eta_label.configure(text=text))
+        self._dispatcher.call(lambda: self._eta_label.configure(text=text))
 
     def reset(self):
         """Reset to initial state. Thread-safe."""
-        self.after(0, self._reset)
+        self._dispatcher.call(self._reset)
 
     def _reset(self):
         self._progress_bar.set(0)
